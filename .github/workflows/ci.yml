@@ -94,6 +94,9 @@ jobs:
       - name: Run BanChecks regression checks
         run: dotnet run --project tests/BanChecks/BanChecks.csproj -c Release
 
+      - name: Check direct map changes
+        run: dotnet run --project tests/MapCommandChecks/MapCommandChecks.csproj -c Release
+
       - name: Verify formatting and analyzers
         run: dotnet format sws2-cs2admin.sln --verify-no-changes --no-restore --severity warn
 

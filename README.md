@@ -73,12 +73,20 @@ SwiftlyS2 管理工具：管理员分组与权限、玩家操作、封禁和解�
 
 ### 地图管理与 RTV 配合
 
-在 [mapmanager](https://github.com/XBDJ504764827/sws2-cs2mapmanager) 的 `Maps.Available` 配置一次地图，admin 与 RTV 共用。管理员选择目标并确认后，mapmanager 执行 **3 秒倒计时**，随后切换或下载；不需要玩家 RTV 同意。
+在 [mapmanager](https://github.com/XBDJ504764827/sws2-cs2mapmanager) 的 `Maps.Available` 配置一次地图，admin 与 RTV 共用。管理员在 `!admin` 面板选择目标并确认后，mapmanager 执行 **3 秒倒计时**，随后切换或下载；不需要玩家 RTV 同意。
+
+需要立即换图时，输入 `!map kz_asteroid_beach`（服务器控制台用 `sw_map kz_asteroid_beach`）。命令要求 `sws2.admin.map`，按目录显示名称或本地地图文件名完整匹配，忽略大小写。名称包含空格时可直接输入。未找到或重名时保留现有任务。
+
+游戏内输入 `!map kz_a` 可以打开左侧强制换图面板，按地图目录顺序列出名称以 `kz_a` 开头的所有地图，忽略大小写。每页最多 5 张，显示缩略图和 CKZ NUB、VNL NUB 难度。按住 E 点击目标立即换图。只匹配一张时也需点击。打开、翻页或关闭面板不会打断原任务，点击时会再次检查管理员权限和地图 ID。服务器控制台需输入完整名称。
+
+完整名称唯一匹配或选定地图后，`!map` 清空 `!yd` 预定、RTV 票数和选图面板，跳过确认及倒计时。暂停期间也能执行，普通换图仍保持暂停。已安装的地图立即切换，缺失的工坊地图下载完成后切换。同一张图复用下载，其他地图的下载完成通知不会触发旧换图。连续执行时以最后一个有效目标为准。
+
+首次安装强制换图功能时请同步更新 menus、mapmanager 和 rockthevote 并重启服务器。已安装上一版强制换图时，只需更新 admin 和 menus。
 
 | 管理员操作 | 快捷命令 | 对玩家 RTV 的影响 |
 | --- | --- | --- |
 | 取消本次 | `!cancelmap` | 清空同意票、取消活跃选图面板，取消倒计时/下载后的自动换图；之后可重新投票 |
-| 暂停换图 | `!pausemaps` | 取消当前流程并拒绝新的托管 RTV/admin 换图 |
+| 暂停换图 | `!pausemaps` | 取消当前流程并暂停普通换图，仍允许 `!map` |
 | 恢复换图 | `!resumemaps` | 接受新请求，不恢复旧票/旧任务；玩家预定保留 |
 
 三项控制需要 `sws2.admin.map.control`，选图换图需要 `sws2.admin.map`；Owner 的 `sws2.admin.*` 包含两者。旧的自定义 Moderator 分组需要按需补权限。地图状态页显示来源、目标、倒计时或下载阶段，可刷新查看。
@@ -184,6 +192,7 @@ SwiftlyS2 管理工具：管理员分组与权限、玩家操作、封禁和解�
 | `!unban <SteamID> [原因]` | `sw_unban` | `unban` | 解除封禁，保留历史 |
 | `!listbans [SteamID或姓名]` | `sw_listbans` | `bans.view` | 显示最多 10 条近期记录 |
 | `!bans [姓名/SteamID] [筛选参数]` | `sw_bans` | `bans.view` | 查询历史并打开封禁管理 |
+| `!map <地图全名或前缀>` | `sw_map <完整地图名>` | `map` | 全名直接换图，前缀打开强制换图面板 |
 | `!cancelmap` | `sw_cancelmap` | `map.control` | 取消本次投票及托管换图 |
 | `!pausemaps` | `sw_pausemaps` | `map.control` | 暂停托管换图 |
 | `!resumemaps` | `sw_resumemaps` | `map.control` | 恢复接受新换图 |
@@ -311,6 +320,7 @@ dotnet restore sws2-cs2admin.csproj
 dotnet build sws2-cs2admin.csproj -c Release -warnaserror
 dotnet publish sws2-cs2admin.csproj -c Release --no-restore
 dotnet run --project tests/BanChecks/BanChecks.csproj -c Release
+dotnet run --project tests/MapCommandChecks/MapCommandChecks.csproj -c Release
 ```
 
 安装包：`build/sws2-cs2admin.zip`。CI 同时检出 menus 与 mapmanager 合约。共享合约变更时配套更新 menus、mapmanager、admin、rockthevote 并重启；保留现有数据库和配置。仅新增服务端菜单动作无需重新发布 HUD，布局/截图变化则需单独编译更新 addon。

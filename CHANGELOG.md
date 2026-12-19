@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Map controls and spectating
 
+- Open a hold-E picker for in-game `!map` name prefixes. Recheck permission and target on selection before taking over a pending change.
+- Add `!map <full map name>` and `sw_map` for immediate catalog changes with `sws2.admin.map`. Supersede pending votes, reservations, countdowns and Workshop changes even during a pause. Reuse a download for the same map.
 - Add immediate cancel, pause, resume and status refresh under Map management, with dedicated map-control permission and chat/console shortcuts.
 - Add first person spectating for living players with identity checks and spectator-pawn initialization retries.
 - Expose Server management with map/player status, admin information, roster reload and audit location.

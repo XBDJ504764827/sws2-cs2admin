@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <MapManagerRoot>../../../sws2-cs2mapmanager</MapManagerRoot>
+    <MapManagerRoot Condition="Exists('../../sws2-cs2mapmanager/contracts/Sws2Cs2MapManager.Contracts.csproj')">../../sws2-cs2mapmanager</MapManagerRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="$(MapManagerRoot)/contracts/Sws2Cs2MapManager.Contracts.csproj" />
+    <Compile Include="../../src/Services/DirectMapChange.cs" />
+    <Compile Include="../../src/Services/PermissionMatcher.cs" />
+    <Compile Include="../../contracts/AdminServiceConstants.cs" />
+    <Compile Include="$(MapManagerRoot)/src/Services/MapChangeGate.cs" />
+    <Compile Include="$(MapManagerRoot)/src/Services/MapManagerService.cs" />
+    <Compile Include="$(MapManagerRoot)/src/Configuration/MapManagerSettings.cs" />
+    <Compile Include="$(MapManagerRoot)/tests/ChangeChecks/FakeCore.cs" />
+  </ItemGroup>
+</Project>

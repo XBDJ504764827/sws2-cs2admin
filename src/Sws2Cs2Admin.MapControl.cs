@@ -3,6 +3,7 @@ using SwiftlyS2.Shared.Commands;
 using SwiftlyS2.Shared.Players;
 using Sws2Cs2Admin.Contracts;
 using Sws2Cs2Admin.Services;
+using Sws2Cs2MapManager.Contracts;
 using Sws2Cs2Menus.Contracts;
 
 namespace Sws2Cs2Admin;
@@ -14,7 +15,7 @@ public partial class Sws2Cs2Admin
         var text = Core.Translation.GetPlayerLocalizer(player);
         var state = _mapManager?.GetChangeState();
         var status = state is null ? text["cs2admin.menu.mapmanager.unavailable"]
-            : state.IsPaused ? text["cs2admin.mapcontrol.paused_by", state.PausedBy ?? "-"]
+            : state.IsPaused && !state.IsForced ? text["cs2admin.mapcontrol.paused_by", state.PausedBy ?? "-"]
             : state.PendingMap is null ? text["cs2admin.mapcontrol.idle"]
             : text["cs2admin.mapcontrol.pending", state.PendingMap.Name, state.Source ?? "-",
                 state.IsDownloading ? text["cs2admin.mapcontrol.downloading"]
@@ -66,6 +67,139 @@ public partial class Sws2Cs2Admin
         if (_menus is not { IsAvailable: true }) return;
         if (_menus.GetCurrentMenu(player)?.Id == "admin.mapcontrol")
             _menus.ReplaceCurrent(player, BuildMapManagementMenu(player));
+    }
+
+    [Command("map", false, "", "Force a map change by full name or choose from matching map names")]
+    public void MapCommand(ICommandContext context)
+    {
+        if (context.IsSentByPlayer && context.Sender is not { IsValid: true, IsFakeClient: false, SteamID: > 0 })
+        {
+            return;
+        }
+
+        var actor = Actor(context);
+        if (!CheckPermission(context, actor, AdminPermissions.ChangeMap))
+        {
+            return;
+        }
+
+        var localizer = Localizer(context);
+        var name = JoinArgs(context.Args, 0);
+        if (name.Length == 0)
+        {
+            Reply(context, localizer, "cs2admin.usage.map");
+            return;
+        }
+        if (_mapManager is not { } manager)
+        {
+            Reply(context, localizer, "cs2admin.menu.mapmanager.unavailable");
+            return;
+        }
+
+        var (exact, candidates) = DirectMapChange.Resolve(manager.GetMaps(), name);
+        if (exact is not null)
+        {
+            ForceMap(actor, exact, context);
+            return;
+        }
+
+        if (actor.Player is not { } player || candidates.Length == 0)
+        {
+            _audit.Log(actor, "map.force", details: $"{name} (MapNotFound)", success: false);
+            Reply(context, localizer, "cs2admin.action.map.exact_name");
+            return;
+        }
+
+        if (_menus is not { IsAvailable: true } menus)
+        {
+            Reply(context, localizer, "cs2admin.menu.unavailable");
+            return;
+        }
+
+        var builder = menus.CreateMenu(localizer["cs2admin.menu.map.matches", name, candidates.Length])
+            .Id($"admin.map.force.{player.PlayerID}.{Guid.NewGuid():N}")
+            .Layout(MenuLayout.MapChangePicker)
+            .PageSize(5)
+            .ShowBack(false)
+            .ShowClose()
+            .CloseOnSelect();
+
+        var duplicates = candidates.GroupBy(map => map.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var map in candidates)
+        {
+            builder.AddOption(option => option
+                .Id($"map-{map.Id}")
+                .Text(duplicates.Contains(map.Name) ? $"{map.Name} ({map.Value})" : map.Name)
+                .Tag(new MapMenuOptionAppearance(map.CkzNubTier, map.CkzProTier, map.VnlNubTier, map.VnlProTier, map.Id))
+                .OnSelected(selection => SelectForcedMap(selection, actor.SteamId, map)));
+        }
+
+        var result = menus.Open(player, builder.Build());
+        if (result != MenuOpenResult.Opened)
+            Reply(context, localizer, "cs2admin.menu.failed", result.ToString());
+    }
+
+    private void SelectForcedMap(MenuOptionContext selection, ulong owner, MapInfo map)
+    {
+        var player = selection.Player;
+        if (!_loaded || !player.IsValid || player.IsFakeClient || player.SteamID != owner
+            || _menus?.GetCurrentMenu(player)?.Id != selection.Menu.Id) return;
+
+        var actor = AdminActor.FromPlayer(player);
+        if (!_admins.HasPermission(player, AdminPermissions.ChangeMap))
+        {
+            _audit.Log(actor, "permission.denied", details: AdminPermissions.ChangeMap, success: false);
+            ReplyMapChange(player, Core.Translation.GetPlayerLocalizer(player), "cs2admin.no_permission");
+            return;
+        }
+
+        ForceMap(actor, map);
+    }
+
+    private void ForceMap(AdminActor actor, MapInfo map, ICommandContext? command = null)
+    {
+        void Send(string key, params object[] args)
+        {
+            if (command is not null) Reply(command, Localizer(command), key, args);
+            else if (actor.Player is { } player) ReplyMapChange(player, Core.Translation.GetPlayerLocalizer(player), key, args);
+        }
+
+        if (_mapManager is not { } manager)
+        {
+            Send("cs2admin.menu.mapmanager.unavailable");
+            return;
+        }
+
+        var source = actor.IsConsole ? "admin:console" : $"admin:{actor.SteamId}";
+        // ForceChange validates the stable ID against the live catalog before replacing a pending change.
+        var result = manager.ForceChange(map.Id, source);
+        var accepted = result.Status is MapChangeRequestStatus.ChangeStarted or MapChangeRequestStatus.DownloadStarted
+            or MapChangeRequestStatus.DownloadAlreadyPending or MapChangeRequestStatus.Scheduled;
+        _audit.Log(actor, "map.force", details: $"{map.Id} ({result.Status})", success: accepted);
+        if (accepted && command is not null && actor.Player is { } player
+            && _menus?.GetCurrentMenu(player)?.Layout == MenuLayout.MapChangePicker)
+            _menus.Close(player);
+
+        // The shared progress handler broadcasts actual changes, downloads and engine failures.
+        switch (result.Status)
+        {
+            case MapChangeRequestStatus.MapNotFound:
+                Send("cs2admin.action.map.not_found");
+                break;
+            case MapChangeRequestStatus.Paused:
+                Send("cs2admin.mapcontrol.paused");
+                break;
+            case MapChangeRequestStatus.Busy:
+                Send("cs2admin.action.map.busy");
+                break;
+            case MapChangeRequestStatus.DownloadAlreadyPending:
+                Send("cs2admin.action.map.download_pending", result.Map?.Name ?? map.Name);
+                break;
+            case MapChangeRequestStatus.Failed when result.Map is null:
+                Send("cs2admin.menu.mapmanager.unavailable");
+                break;
+        }
     }
 
     [Command("cancelmap", false, "", "Cancel the pending managed map change")]
