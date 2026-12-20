@@ -5,7 +5,7 @@
   "cs2admin.duration.permanent": "permanent",
   "cs2admin.target.missing": "Specify a target.",
   "cs2admin.target.invalid": "No matching player.",
-  "cs2admin.usage.map": "Usage: !map <full name or prefix>. A full name changes immediately. !map kz_a opens the picker.",
+  "cs2admin.usage.map": "Usage: !map <full or partial name>. A full name changes immediately. !map tt lists maps containing tt.",
   "cs2admin.menu.map.matches": "{0} · Matches: {1}",
   "cs2admin.usage.addban": "Usage: addban <steamid> [duration] [reason]",
   "cs2admin.usage.unban": "Usage: unban <steamid> [reason]",

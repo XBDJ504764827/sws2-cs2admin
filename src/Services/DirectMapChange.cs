@@ -13,9 +13,9 @@ internal static class DirectMapChange
             || (map.Kind == MapKind.Local && map.Value.Equals(name, StringComparison.OrdinalIgnoreCase)))
             .Take(2).ToArray();
 
-        // A prefix, even if unique, must never initiate a change before a click.
+        // Partial names always require a click, even when only one map matches.
         if (exact.Length == 1) return (exact[0], []);
         if (exact.Length > 1) return (null, []);
-        return (null, maps.Where(map => map.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase)).ToArray());
+        return (null, maps.Where(map => map.Name.Contains(name, StringComparison.OrdinalIgnoreCase)).ToArray());
     }
 }

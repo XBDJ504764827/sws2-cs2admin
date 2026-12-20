@@ -22,41 +22,40 @@ SwiftlyS2 管理工具：管理员分组与权限、玩家操作、封禁和解�
 1. 下载配套发布包或 CI 测试包，完整解压 `sws2-cs2admin/` 到 `csgo/addons/swiftlys2/plugins/`。
 2. 保留主 DLL、共享合约、`.deps.json`、`Microsoft.Data.Sqlite.dll`、`SQLitePCLRaw.*.dll`、`runtimes/`、`resources/exports/` 和翻译。SQLite 是本地数据库，不需安装外部数据库服务器；只复制主 DLL 会缺依赖。
 3. 安装并先加载 menus；需要地图管理时也先加载 mapmanager。然后运行服务器控制台 `sw plugins load sws2-cs2admin`，或整套安装后重启。
-4. 编辑首次生成的 `csgo/addons/swiftlys2/configs/plugins/sws2-cs2admin/admins.jsonc`，加入自己的 SteamID 和分组。
+4. 编辑首次生成的 `csgo/addons/swiftlys2/configs/plugins/sws2-cs2admin/admins_simple.ini`，每个管理员写一行。
 5. 用服务器控制台 `sw_reloadadmins` 加载新名单；之后已获权限的管理员可在游戏中运行 `!reloadadmins`。输入 `!admin` 打开面板。
 
 ### 配置第一个管理员
 
-以下可用作最小 `admins.jsonc`，**将示例 SteamID 替换成自己的 SteamID64**。已有名单时合并内容，不要覆盖其他管理员。
+日常添加管理员只需编辑 `admins_simple.ini`。把示例中的 ID 替换为实际账号，保存为 UTF-8。模板里所有示例都已注释，启用一行时去掉行首的 `//`，保留行尾备注。
 
-```jsonc
-{
-  "Admins": {
-    "76561198000000000": {
-      "Name": "Server Owner",
-      "Groups": ["Owner"],
-      "Permissions": [],
-      "Immunity": 100
-    }
-  },
-  "Groups": {
-    "Owner": {
-      "Immunity": 100,
-      "Permissions": ["sws2.admin.*"]
-    },
-    "MapOperator": {
-      "Immunity": 10,
-      "Permissions": [
-        "sws2.admin.menu",
-        "sws2.admin.map",
-        "sws2.admin.map.control"
-      ]
-    }
-  }
-}
+```ini
+"STEAM_1:1:1234567"    "99:z"          // 服主
+"76561198000000000"    "98:bcdefgh"    // 值班管理员
+"STEAM_0:0:1234567"    "bg"            // 可强制换图
+"STEAM_1:0:1234568"    "50:@Moderator" // 使用已有分组
 ```
 
-名单支持 SteamID64、`STEAM_0:X:Y`、`[U:1:account]` 和 `$SteamID64`。直接权限与分组权限合并，免疫等级取适用值中的最高值；默认免疫由 `DefaultImmunity` 提供。修改名单后需执行重新加载命令；`config.jsonc` 的热重载不等于名单重载。
+两列都加英文双引号，用空格或 Tab 分隔。第一列接受 `STEAM_0:X:Y`、`STEAM_1:X:Y` 或 17 位 SteamID64。第二列填写权限字母或 `@分组名`，前面可加免疫等级。行尾 `//` 后的备注只供维护人员阅读。简易名单不接受昵称、IP 或密码。
+
+| 字母 | 授予的权限 |
+| --- | --- |
+| `b` | 菜单、查询管理员、观战 |
+| `c` | 踢出 |
+| `d` / `e` | 分别允许封禁、解封，两者都能查看封禁记录 |
+| `f` | 处死、伤害、复活、冻结 |
+| `g` | 换图，包含最高优先级的 `!map` |
+| `h` | 取消、暂停和恢复换图 |
+| `i` | 重载管理员名单 |
+| `j` | 语音、文字及全部禁言 |
+| `o` | 查看审计信息 |
+| `z` | 全部 `sws2.admin.*` 权限，含绕过免疫 |
+
+免疫等级默认为 0，实际取个人、所属分组与 `DefaultImmunity` 的最大值。一般管理员只能对免疫等级更低的管理员执行惩罚。`z` 可绕过此限制。名单中有效的管理员沿用原有的 `!admin` 入口规则，具体操作仍按权限逐项检查。
+
+**已有配置可继续使用。** `admins.jsonc` 仍保存高级配置和自定义分组，内置 `@Owner` 和 `@Moderator`。两份名单同时读取。同一账号同时出现时，简易条目覆盖该账号的 JSON 权限和个人免疫。迁移后请移除旧条目，避免以后删除简易条目时旧授权重新生效。`UseSwiftlyPermissions` 开启时，框架单独授予的权限仍有效。
+
+保存后在服务器控制台执行 `sw_reloadadmins`，或由有权限的管理员执行 `!reloadadmins`。删除或注释一行后也需要重载。简易名单有错误、未知权限、未知分组或重复账号时，控制台会报告行号，整次重载取消并保留上次生效的名单。
 
 ## 管理面板如何使用
 
@@ -77,7 +76,7 @@ SwiftlyS2 管理工具：管理员分组与权限、玩家操作、封禁和解�
 
 需要立即换图时，输入 `!map kz_asteroid_beach`（服务器控制台用 `sw_map kz_asteroid_beach`）。命令要求 `sws2.admin.map`，按目录显示名称或本地地图文件名完整匹配，忽略大小写。名称包含空格时可直接输入。未找到或重名时保留现有任务。
 
-游戏内输入 `!map kz_a` 可以打开左侧强制换图面板，按地图目录顺序列出名称以 `kz_a` 开头的所有地图，忽略大小写。每页最多 5 张，显示缩略图和 CKZ NUB、VNL NUB 难度。按住 E 点击目标立即换图。只匹配一张时也需点击。打开、翻页或关闭面板不会打断原任务，点击时会再次检查管理员权限和地图 ID。服务器控制台需输入完整名称。
+游戏内输入 `!map tt` 可以打开左侧强制换图面板，按地图目录顺序列出名称中含 `tt` 的所有地图，例如 `kz_grotto`。搜索忽略大小写，名称开头、中间和末尾都能匹配。每页最多 5 张，显示缩略图和 CKZ NUB、VNL NUB 难度。按住 E 点击目标立即换图。只匹配一张时也需点击。打开、翻页或关闭面板不会打断原任务，点击时会再次检查管理员权限和地图 ID。服务器控制台需输入完整名称。
 
 完整名称唯一匹配或选定地图后，`!map` 清空 `!yd` 预定、RTV 票数和选图面板，跳过确认及倒计时。暂停期间也能执行，普通换图仍保持暂停。已安装的地图立即切换，缺失的工坊地图下载完成后切换。同一张图复用下载，其他地图的下载完成通知不会触发旧换图。连续执行时以最后一个有效目标为准。
 
@@ -192,7 +191,7 @@ SwiftlyS2 管理工具：管理员分组与权限、玩家操作、封禁和解�
 | `!unban <SteamID> [原因]` | `sw_unban` | `unban` | 解除封禁，保留历史 |
 | `!listbans [SteamID或姓名]` | `sw_listbans` | `bans.view` | 显示最多 10 条近期记录 |
 | `!bans [姓名/SteamID] [筛选参数]` | `sw_bans` | `bans.view` | 查询历史并打开封禁管理 |
-| `!map <地图全名或前缀>` | `sw_map <完整地图名>` | `map` | 全名直接换图，前缀打开强制换图面板 |
+| `!map <地图全名或片段>` | `sw_map <完整地图名>` | `map` | 全名直接换图，名称片段打开强制换图面板 |
 | `!cancelmap` | `sw_cancelmap` | `map.control` | 取消本次投票及托管换图 |
 | `!pausemaps` | `sw_pausemaps` | `map.control` | 暂停托管换图 |
 | `!resumemaps` | `sw_resumemaps` | `map.control` | 恢复接受新换图 |
@@ -246,7 +245,7 @@ csgo/addons/swiftlys2/data/sws2-cs2admin/
 
 首次启动会在事务中将旧 `bans.json` 导入 SQLite，保留原 JSON 和字节一致的 `bans.json.pre-sqlite.bak`，迁移标记防止重复导入。无效 JSON 或导入失败会阻止初始化，避免旧封禁静默丢失。迁移后 SQLite 为准，修改旧 JSON 不生效；产生新封禁/解封后不要回滚到旧 JSON。
 
-备份应停服后进行，或用 SQLite 在线备份 API / `.backup`。数据库打开时不要只复制 `bans.db`，WAL 可能仍含已提交记录。一起备份配置、`admins.jsonc`、`comms.json` 和所需审计日志。审计文件是逐行 JSON，包含时间、操作者、目标、动作、成功与详情，按 `Audit.RetentionDays` 清理。
+备份应停服后进行，或用 SQLite 在线备份 API / `.backup`。数据库打开时不要只复制 `bans.db`，WAL 可能仍含已提交记录。一起备份配置、`admins_simple.ini`、`admins.jsonc`、`comms.json` 和所需审计日志。审计文件是逐行 JSON，包含时间、操作者、目标、动作、成功与详情，按 `Audit.RetentionDays` 清理。
 
 ## 常见问题
 
@@ -319,6 +318,7 @@ cs2-plugins/
 dotnet restore sws2-cs2admin.csproj
 dotnet build sws2-cs2admin.csproj -c Release -warnaserror
 dotnet publish sws2-cs2admin.csproj -c Release --no-restore
+dotnet run --project tests/AdminRosterChecks/AdminRosterChecks.csproj -c Release
 dotnet run --project tests/BanChecks/BanChecks.csproj -c Release
 dotnet run --project tests/MapCommandChecks/MapCommandChecks.csproj -c Release
 ```

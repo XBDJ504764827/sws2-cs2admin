@@ -5,7 +5,7 @@
   "cs2admin.duration.permanent": "永久",
   "cs2admin.target.missing": "请指定目标。",
   "cs2admin.target.invalid": "没有匹配的玩家。",
-  "cs2admin.usage.map": "用法：!map <地图全名或前缀>。全名立即换图，!map kz_a 打开选图菜单。",
+  "cs2admin.usage.map": "用法：!map <地图全名或片段>。全名立即换图，!map tt 列出名称中含 tt 的地图。",
   "cs2admin.menu.map.matches": "{0} · 匹配 {1} 张地图",
   "cs2admin.usage.addban": "用法：addban <SteamID> [时长] [原因]",
   "cs2admin.usage.unban": "用法：unban <SteamID> [原因]",

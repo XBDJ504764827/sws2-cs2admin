@@ -1,4 +1,5 @@
 {
+  // For one-line entries, edit admins_simple.ini. Groups below can be referenced as @Owner or @Moderator.
   // Admins are keyed by SteamID. SteamID64, STEAM_0:X:Y and [U:1:account] are accepted.
   "Admins": {
     // "76561198000000000": {

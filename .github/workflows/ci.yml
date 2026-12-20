@@ -91,6 +91,9 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore sws2-cs2admin.csproj
 
+      - name: Check admin roster permissions and reload
+        run: dotnet run --project tests/AdminRosterChecks/AdminRosterChecks.csproj -c Release
+
       - name: Run BanChecks regression checks
         run: dotnet run --project tests/BanChecks/BanChecks.csproj -c Release
 

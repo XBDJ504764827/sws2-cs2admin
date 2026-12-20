@@ -41,6 +41,7 @@ public partial class Sws2Cs2Admin : BasePlugin
         Core.Configuration
             .InitializeWithTemplate("config.jsonc", "config.template.jsonc")
             .InitializeWithTemplate("admins.jsonc", "admins.template.jsonc")
+            .InitializeWithTemplate(SimpleAdminRoster.FileName, "admins_simple.template.ini")
             .Configure(builder =>
             {
                 builder.AddJsonFile("config.jsonc", optional: false, reloadOnChange: true);
