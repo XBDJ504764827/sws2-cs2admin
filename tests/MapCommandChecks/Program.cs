@@ -18,32 +18,32 @@ using var manager = new MapManagerService(core, new MapManagerSettings(),
 var resets = 0;
 manager.MapChangeControlChanged += (_, _) => resets++;
 MapChangeRequestStatus Change(string name) =>
-    DirectMapChange.Resolve(manager.GetMaps(), name).Exact is { } map
+    DirectMapChange.Resolve(manager.GetMaps(), name) is { } map
         ? manager.ForceChange(map.Id, "admin:123").Status
         : MapChangeRequestStatus.MapNotFound;
 
 var searchMaps = new[] { "kz_awesome", "KZ_Atlas", "kz_amber", "kz_ash", "kz_arc", "kz_asteroid_beach",
     "old_kz_arc", "kz_beta" }.Select((name, i) => new MapInfo($"map:{i}", name, MapKind.Local, $"file_{i}")).ToArray();
-var matches = DirectMapChange.Resolve(searchMaps, "KZ_a");
-Check(matches.Exact is null && matches.Candidates.SequenceEqual(searchMaps.Take(7)),
+var matches = MapSearch.NameMatches(searchMaps, "KZ_a");
+Check(DirectMapChange.Resolve(searchMaps, "KZ_a") is null && matches.SequenceEqual(searchMaps.Take(7)),
     "Name fragments match anywhere in catalog order across pages");
-var partial = DirectMapChange.Resolve(searchMaps, "ARC");
-Check(partial.Exact is null && partial.Candidates.SequenceEqual([searchMaps[4], searchMaps[6]]),
+var partial = MapSearch.NameMatches(searchMaps, "ARC");
+Check(DirectMapChange.Resolve(searchMaps, "ARC") is null && partial.SequenceEqual([searchMaps[4], searchMaps[6]]),
     "Suffixes match without regard to case");
-var one = DirectMapChange.Resolve(searchMaps, "stero");
-Check(one.Exact is null && one.Candidates.Single() == searchMaps[5], "A single partial match still requires a click");
+var one = MapSearch.NameMatches(searchMaps, "stero");
+Check(DirectMapChange.Resolve(searchMaps, "stero") is null && one.Single() == searchMaps[5], "A single partial match still requires a click");
 var full = DirectMapChange.Resolve([.. searchMaps, new MapInfo("map:z", "kz_a", MapKind.Local, "z")], "KZ_A");
-Check(full.Exact?.Id == "map:z" && full.Candidates.Length == 0, "A unique complete name takes priority");
+Check(full?.Id == "map:z", "A unique complete name takes priority");
 foreach (var query in new[] { "", "   ", "no_match", "file_", "map:", "37712" })
 {
     var result = DirectMapChange.Resolve(searchMaps, query);
-    Check(result.Exact is null && result.Candidates.Length == 0, $"No picker for '{query}'");
+    Check(result is null && (string.IsNullOrWhiteSpace(query) || MapSearch.NameMatches(searchMaps, query).Length == 0), $"No picker for '{query}'");
 }
 
 var grotto = new MapInfo("map:kz_grotto", "kz_grotto", MapKind.Local, "kz_grotto");
-var tt = DirectMapChange.Resolve([grotto, new MapInfo("map:tt", "kz_beta", MapKind.Local, "tt_beta"),
+var tt = MapSearch.NameMatches([grotto, new MapInfo("map:tt", "kz_beta", MapKind.Local, "tt_beta"),
     new MapInfo("workshop:23", "kz_liTTle", MapKind.Workshop, "23")], "tt");
-Check(tt.Exact is null && tt.Candidates.Select(map => map.Name).SequenceEqual(["kz_grotto", "kz_liTTle"]),
+Check(tt.Select(map => map.Name).SequenceEqual(["kz_grotto", "kz_liTTle"]),
     "!map tt finds every matching display name and ignores partial IDs and file names");
 
 Check(!PermissionMatcher.Matches([AdminPermissions.MapControl, AdminPermissions.Menu], AdminPermissions.ChangeMap),
@@ -52,7 +52,7 @@ Check(PermissionMatcher.Matches([AdminPermissions.All], AdminPermissions.ChangeM
     && PermissionMatcher.Matches([AdminPermissions.All], AdminPermissions.MapControl), "Owner has both permissions");
 
 manager.ScheduleChange("workshop:456", 5, "rtv");
-var choice = DirectMapChange.Resolve(manager.GetMaps(), "roid").Candidates.Single();
+var choice = MapSearch.NameMatches(manager.GetMaps(), "roid").Single();
 Check(choice.Id == "workshop:3771237485" && manager.GetChangeState().Source == "rtv" && resets == 0,
     "Opening or dismissing the picker does not interrupt an RTV countdown");
 foreach (var name in new[] { "kz_a", "missing", "duplicate", "de_dust2;quit", "3771237485" })

@@ -4,6 +4,7 @@ using SwiftlyS2.Shared.Players;
 using Sws2Cs2Admin.Contracts;
 using Sws2Cs2Admin.Services;
 using Sws2Cs2MapManager.Contracts;
+using Sws2Cs2MapManager.Shared;
 using Sws2Cs2Menus.Contracts;
 
 namespace Sws2Cs2Admin;
@@ -69,7 +70,7 @@ public partial class Sws2Cs2Admin
             _menus.ReplaceCurrent(player, BuildMapManagementMenu(player));
     }
 
-    [Command("map", false, "", "Force a map change by full name or choose from matching map names")]
+    [Command("map", false, "", "Choose a map by name or Workshop ID and force a change")]
     public void MapCommand(ICommandContext context)
     {
         if (context.IsSentByPlayer && context.Sender is not { IsValid: true, IsFakeClient: false, SteamID: > 0 })
@@ -96,56 +97,37 @@ public partial class Sws2Cs2Admin
             return;
         }
 
-        var (exact, candidates) = DirectMapChange.Resolve(manager.GetMaps(), name);
-        if (exact is not null)
+        if (actor.Player is { } player)
         {
-            ForceMap(actor, exact, context);
+            SearchMaps(player, manager, name);
             return;
         }
 
-        if (actor.Player is not { } player || candidates.Length == 0)
+        // Server console has no HUD and accepts only an unambiguous configured name.
+        var exact = DirectMapChange.Resolve(manager.GetMaps(), name);
+        if (exact is not null) ForceMap(actor, exact, context);
+        else
         {
             _audit.Log(actor, "map.force", details: $"{name} (MapNotFound)", success: false);
             Reply(context, localizer, "cs2admin.action.map.exact_name");
-            return;
         }
-
-        if (_menus is not { IsAvailable: true } menus)
-        {
-            Reply(context, localizer, "cs2admin.menu.unavailable");
-            return;
-        }
-
-        var builder = menus.CreateMenu(localizer["cs2admin.menu.map.matches", name, candidates.Length])
-            .Id($"admin.map.force.{player.PlayerID}.{Guid.NewGuid():N}")
-            .Layout(MenuLayout.MapChangePicker)
-            .PageSize(5)
-            .ShowBack(false)
-            .ShowClose()
-            .CloseOnSelect();
-
-        var duplicates = candidates.GroupBy(map => map.Name, StringComparer.OrdinalIgnoreCase)
-            .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var map in candidates)
-        {
-            builder.AddOption(option => option
-                .Id($"map-{map.Id}")
-                .Text(duplicates.Contains(map.Name) ? $"{map.Name} ({map.Value})" : map.Name)
-                .Tag(new MapMenuOptionAppearance(map.CkzNubTier, map.CkzProTier, map.VnlNubTier, map.VnlProTier, map.Id))
-                .OnSelected(selection => SelectForcedMap(selection, actor.SteamId, map)));
-        }
-
-        var result = menus.Open(player, builder.Build());
-        if (result != MenuOpenResult.Opened)
-            Reply(context, localizer, "cs2admin.menu.failed", result.ToString());
     }
 
-    private void SelectForcedMap(MenuOptionContext selection, ulong owner, MapInfo map)
-    {
-        var player = selection.Player;
-        if (!_loaded || !player.IsValid || player.IsFakeClient || player.SteamID != owner
-            || _menus?.GetCurrentMenu(player)?.Id != selection.Menu.Id) return;
+    private readonly MapSearchPicker _mapSearches = new(MenuLayout.MapChangePicker, "admin.map.force",
+        "cs2admin.menu.map.matches", "cs2admin.menu.failed");
 
+    private void SearchMaps(IPlayer player, IMapManagerService manager, string query)
+    {
+        var menus = _menus;
+        _mapSearches.Open(Core, player, manager, menus, query,
+            () => _hudReady?.Invoke() == true,
+            () => _loaded && manager == _mapManager && menus == _menus,
+            current => _admins.HasPermission(current, AdminPermissions.ChangeMap),
+            SelectForcedMap);
+    }
+
+    private void SelectForcedMap(IPlayer player, MapChoice choice)
+    {
         var actor = AdminActor.FromPlayer(player);
         if (!_admins.HasPermission(player, AdminPermissions.ChangeMap))
         {
@@ -154,7 +136,8 @@ public partial class Sws2Cs2Admin
             return;
         }
 
-        ForceMap(actor, map);
+        if (_mapManager?.SelectMap(choice) is { } map) ForceMap(actor, map);
+        else player.SendChat(Core.Translation.GetPlayerLocalizer(player)["mapsearch.expired"]);
     }
 
     private void ForceMap(AdminActor actor, MapInfo map, ICommandContext? command = null)

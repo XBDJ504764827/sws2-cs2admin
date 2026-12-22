@@ -54,6 +54,11 @@
     <Compile Remove="tests\**\*.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="$([System.IO.Path]::GetDirectoryName('$(Sws2Cs2MapManagerContractsProject)'))/../shared/MapSearchPicker.cs"
+             Link="Shared/MapSearchPicker.cs" />
+  </ItemGroup>
+
   <Target Name="PrepareContracts">
     <MSBuild Projects="contracts/Sws2Cs2Admin.Contracts.csproj"
              Targets="GetTargetPath"
