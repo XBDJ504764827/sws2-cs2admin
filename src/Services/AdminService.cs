@@ -9,7 +9,7 @@ using Sws2Cs2Admin.Contracts;
 namespace Sws2Cs2Admin.Services;
 
 /// <summary>
-/// Loads admins.jsonc and answers permission and immunity queries.
+/// Loads admins_simple.ini and admins.jsonc and answers permission and immunity queries.
 /// </summary>
 internal sealed class AdminService : IAdminService
 {
@@ -37,9 +37,8 @@ internal sealed class AdminService : IAdminService
     private readonly ISwiftlyCore _core;
     private readonly ILogger _logger;
     private readonly object _sync = new();
-    private readonly Dictionary<ulong, ResolvedAdmin> _admins = [];
+    private Dictionary<ulong, ResolvedAdmin> _admins = [];
 
-    private AdminRoster _roster = new();
     private AdminSettings _settings;
     private volatile bool _available;
 
@@ -60,33 +59,38 @@ internal sealed class AdminService : IAdminService
         lock (_sync)
         {
             _settings = settings;
-            RebuildLocked();
         }
     }
 
     public bool Reload()
     {
         var path = _core.Configuration.GetConfigPath("admins.jsonc");
+        var simplePath = _core.Configuration.GetConfigPath(SimpleAdminRoster.FileName);
 
         try
         {
-            if (!File.Exists(path))
+            if (!File.Exists(path) && !File.Exists(simplePath))
             {
-                _logger.LogWarning("[sws2-cs2admin] Admin roster not found: {Path}", path);
+                _logger.LogWarning("[sws2-cs2admin] No admin roster found at {Path} or {SimplePath}", path, simplePath);
                 return false;
             }
 
-            var json = File.ReadAllText(path);
-            var roster = JsonSerializer.Deserialize<AdminRoster>(json, JsonOptions) ?? new AdminRoster();
+            var roster = File.Exists(path)
+                ? JsonSerializer.Deserialize<AdminRoster>(File.ReadAllText(path), JsonOptions) ?? new AdminRoster()
+                : new AdminRoster();
+            var simple = SimpleAdminRoster.Parse(
+                File.Exists(simplePath) ? File.ReadLines(simplePath) : [],
+                (roster.Groups ?? []).Where(pair => pair.Value is not null).Select(pair => pair.Key));
 
+            // Validate and resolve both files before publishing a new permission snapshot.
+            var admins = Resolve(roster, simple);
             lock (_sync)
             {
-                _roster = roster;
-                RebuildLocked();
+                _admins = admins;
             }
 
-            var count = _admins.Count;
-            _logger.LogInformation("[sws2-cs2admin] Loaded {Count} admin(s) from {Path}", count, path);
+            _logger.LogInformation("[sws2-cs2admin] Loaded {Count} admin(s), including {SimpleCount} from {SimplePath}",
+                admins.Count, simple.Count, simplePath);
 
             try
             {
@@ -101,7 +105,7 @@ internal sealed class AdminService : IAdminService
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "[sws2-cs2admin] Failed to reload admin roster from {Path}", path);
+            _logger.LogError(exception, "[sws2-cs2admin] Failed to reload {Path} and {SimplePath}", path, simplePath);
             return false;
         }
     }
@@ -159,7 +163,7 @@ internal sealed class AdminService : IAdminService
     {
         lock (_sync)
         {
-            return _admins.TryGetValue(steamId, out var admin) ? admin.Immunity : 0;
+            return _admins.TryGetValue(steamId, out var admin) ? Math.Max(admin.Immunity, _settings.DefaultImmunity) : 0;
         }
     }
 
@@ -177,7 +181,7 @@ internal sealed class AdminService : IAdminService
                 admin.Name,
                 admin.Groups,
                 admin.Permissions.OrderBy(permission => permission, StringComparer.OrdinalIgnoreCase).ToArray(),
-                admin.Immunity);
+                Math.Max(admin.Immunity, _settings.DefaultImmunity));
         }
     }
 
@@ -240,27 +244,34 @@ internal sealed class AdminService : IAdminService
         }
     }
 
-    private void RebuildLocked()
+    private Dictionary<ulong, ResolvedAdmin> Resolve(AdminRoster roster, Dictionary<ulong, AdminEntry> simple)
     {
-        _admins.Clear();
-
-        var groups = _roster.Groups ?? new Dictionary<string, AdminGroup>(StringComparer.OrdinalIgnoreCase);
-        var entries = _roster.Admins ?? new Dictionary<string, AdminEntry>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var (identity, entry) in entries)
+        var admins = new Dictionary<ulong, ResolvedAdmin>();
+        var groups = roster.Groups ?? [];
+        foreach (var (identity, entry) in roster.Admins ?? [])
         {
-            if (entry is null)
-            {
-                continue;
-            }
-
-            var steamId = SteamIdParser.ParseToSteamId64(identity);
-            if (!steamId.HasValue)
+            if (entry is null) continue;
+            if (SteamIdParser.ParseToSteamId64(identity) is not { } steamId)
             {
                 _logger.LogWarning("[sws2-cs2admin] Ignoring admin with invalid SteamID: {Identity}", identity);
                 continue;
             }
+            if (simple.ContainsKey(steamId))
+            {
+                _logger.LogWarning("[sws2-cs2admin] {Identity} in admins.jsonc is overridden by admins_simple.ini", identity);
+                continue;
+            }
+            Add(steamId, identity, entry);
+        }
 
+        foreach (var (steamId, entry) in simple)
+        {
+            Add(steamId, entry.Name, entry);
+        }
+        return admins;
+
+        void Add(ulong steamId, string identity, AdminEntry entry)
+        {
             var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var resolvedGroups = new List<string>();
             var immunity = Math.Max(0, entry.Immunity);
@@ -291,11 +302,10 @@ internal sealed class AdminService : IAdminService
             }
 
             permissions.UnionWith(entry.Permissions ?? []);
-            immunity = Math.Max(immunity, _settings.DefaultImmunity);
 
-            _admins[steamId.Value] = new ResolvedAdmin
+            admins[steamId] = new ResolvedAdmin
             {
-                SteamId = steamId.Value,
+                SteamId = steamId,
                 Name = string.IsNullOrWhiteSpace(entry.Name) ? identity : entry.Name,
                 Groups = resolvedGroups,
                 Permissions = permissions,

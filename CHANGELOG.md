@@ -4,8 +4,15 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Simple admin roster
+
+- Add `admins_simple.ini` with one SteamID or SteamID64 per line, optional immunity, permission flags, existing groups and inline comments.
+- Keep legacy JSON entries for other accounts. Report malformed lines and preserve the active roster if a reload fails.
+
 ### Map controls and spectating
 
+- Open a hold-E picker for partial map names anywhere in the display name. For example, `!map tt` finds `kz_grotto`. Recheck permission and target on selection before taking over a pending change.
+- Add `!map <full map name>` and `sw_map` for immediate catalog changes with `sws2.admin.map`. Supersede pending votes, reservations, countdowns and Workshop changes even during a pause. Reuse a download for the same map.
 - Add immediate cancel, pause, resume and status refresh under Map management, with dedicated map-control permission and chat/console shortcuts.
 - Add first person spectating for living players with identity checks and spectator-pawn initialization retries.
 - Expose Server management with map/player status, admin information, roster reload and audit location.

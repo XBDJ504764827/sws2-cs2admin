@@ -382,7 +382,7 @@ public partial class Sws2Cs2Admin
 
         foreach (var command in new[]
         {
-            "admin", "kick", "slay", "slap", "respawn", "freeze",
+            "admin", "map", "kick", "slay", "slap", "respawn", "freeze",
             "mute", "unmute", "gag", "ungag", "silence", "unsilence",
             "ban", "addban", "unban", "listbans", "bans", "who", "reloadadmins"
         })

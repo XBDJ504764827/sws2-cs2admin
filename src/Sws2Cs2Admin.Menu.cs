@@ -404,6 +404,11 @@ public partial class Sws2Cs2Admin
                 player.SendChat($"{translation["cs2admin.prefix"]} {translation["cs2admin.action.map.countdown", args.Map.Name, args.DelaySeconds]}");
             }
         }
+        if (args.Progress == MapChangeProgress.WorkshopCommandIssued)
+        {
+            BroadcastMapMessage("cs2admin.wmap.issued", args.Map.Value);
+            return;
+        }
         var messageKey = args.Progress switch
         {
             MapChangeProgress.DownloadStarted => "cs2admin.action.map.download_started",

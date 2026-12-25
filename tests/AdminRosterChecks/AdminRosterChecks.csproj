@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="SwiftlyS2.CS2" Version="*" />
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+    <ProjectReference Include="../../contracts/Sws2Cs2Admin.Contracts.csproj" />
+    <Compile Include="../../src/Configuration/AdminRoster.cs;../../src/Configuration/AdminSettings.cs" />
+    <Compile Include="../../src/Services/AdminActor.cs;../../src/Services/AdminService.cs;../../src/Services/PermissionMatcher.cs;../../src/Services/SimpleAdminRoster.cs" />
+    <None Include="../../resources/templates/admins*.template.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

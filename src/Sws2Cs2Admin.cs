@@ -27,6 +27,7 @@ public partial class Sws2Cs2Admin : BasePlugin
     private AdminActionService _actions = null!;
     private MenuServiceContract? _menus;
     private IMapManagerService? _mapManager;
+    private Func<bool>? _hudReady;
     private ServiceProvider _provider = null!;
     private IDisposable? _configSubscription;
 
@@ -41,6 +42,7 @@ public partial class Sws2Cs2Admin : BasePlugin
         Core.Configuration
             .InitializeWithTemplate("config.jsonc", "config.template.jsonc")
             .InitializeWithTemplate("admins.jsonc", "admins.template.jsonc")
+            .InitializeWithTemplate(SimpleAdminRoster.FileName, "admins_simple.template.ini")
             .Configure(builder =>
             {
                 builder.AddJsonFile("config.jsonc", optional: false, reloadOnChange: true);
@@ -111,6 +113,8 @@ public partial class Sws2Cs2Admin : BasePlugin
 
     public override void UseSharedInterface(IInterfaceManager interfaceManager)
     {
+        _hudReady = interfaceManager.TryGetSharedInterface<Func<bool>>(MenuServiceConstants.CustomHudInterfaceKey, out var ready)
+            ? ready : null;
         if (interfaceManager.TryGetSharedInterface<IMenuService>(
                 MenuServiceConstants.InterfaceKey,
                 out var menus))
