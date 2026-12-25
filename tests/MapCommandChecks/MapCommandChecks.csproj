@@ -14,9 +14,10 @@
     <Compile Include="../../src/Services/PermissionMatcher.cs" />
     <Compile Include="../../contracts/AdminServiceConstants.cs" />
     <Compile Include="$(MapManagerRoot)/src/Services/MapChangeGate.cs" />
-    <Compile Include="$(MapManagerRoot)/src/Services/WorkshopSearch.cs" />
+    <Compile Include="$(MapManagerRoot)/shared/MapCommandSearch.cs" />
     <Compile Include="$(MapManagerRoot)/src/Services/MapManagerService.cs" />
     <Compile Include="$(MapManagerRoot)/src/Configuration/MapManagerSettings.cs" />
+    <Compile Include="$(MapManagerRoot)/src/Configuration/ConfiguredMapWriter.cs" />
     <Compile Include="$(MapManagerRoot)/tests/ChangeChecks/FakeCore.cs" />
   </ItemGroup>
 </Project>

@@ -23,14 +23,12 @@ public partial class Sws2Cs2Admin
     {
         _actions.CleanupPlayer(@event.PlayerId);
         _banRequests.Remove(@event.PlayerId);
-        _mapSearches.Remove(@event.PlayerId);
     }
 
     private void OnMapUnload(IOnMapUnloadEvent @event)
     {
         _actions.Reset();
         _banRequests.Clear();
-        _mapSearches.Clear();
     }
 
     private HookResult OnPlayerSpawn(EventPlayerSpawn @event)

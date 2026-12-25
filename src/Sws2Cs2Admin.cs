@@ -143,7 +143,6 @@ public partial class Sws2Cs2Admin : BasePlugin
     public override void Unload()
     {
         _loaded = false;
-        _mapSearches.Clear();
 
         Core.Event.OnClientSteamAuthorize -= OnClientSteamAuthorize;
         Core.Event.OnClientPutInServer -= OnClientPutInServer;

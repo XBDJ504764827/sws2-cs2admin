@@ -44,7 +44,7 @@ SwiftlyS2 管理工具：管理员分组与权限、玩家操作、封禁和解�
 | `c` | 踢出 |
 | `d` / `e` | 分别允许封禁、解封，两者都能查看封禁记录 |
 | `f` | 处死、伤害、复活、冻结 |
-| `g` | 换图，包含最高优先级的 `!map` |
+| `g` | 地图管理，包含 `!map`、`!wmap` 和写入配置的 `!addmap` |
 | `h` | 取消、暂停和恢复换图 |
 | `i` | 重载管理员名单 |
 | `j` | 语音、文字及全部禁言 |
@@ -74,16 +74,22 @@ SwiftlyS2 管理工具：管理员分组与权限、玩家操作、封禁和解�
 
 在 [mapmanager](https://github.com/XBDJ504764827/sws2-cs2mapmanager) 的 `Maps.Available` 配置一次地图，admin 与 RTV 共用。管理员在 `!admin` 面板选择目标并确认后，mapmanager 执行 **3 秒倒计时**，随后切换或下载；不需要玩家 RTV 同意。
 
-管理员在游戏中输入 `!map kz_asteroid_beach`、`!map tt` 或 `!map 3798986356`，需要 `sws2.admin.map`。左侧 HUD 合并显示已收录、本地和工坊地图，按 ID 去重。每页最多 5 张，显示缩略图、作者、工坊 ID、来源以及 CKZ NUB 和 VNL NUB。只有一条结果也需要按住 E 并点击。打开、翻页和关闭不会影响当前换图任务。服务器控制台保留 `sw_map <唯一的目录完整名称或本地地图名>` 直接换图。
+`!map kz_asteroid_beach`、`!map tt` 和 `!map 3798986356` 只匹配配置目录中的地图。HUD 每页最多 5 张，单条结果也需按住 E 点击。服务器控制台保留 `sw_map <唯一的目录完整名称或本地地图名>`。
+
+`!addmap kz_angina 3636272568` 将地图追加到 mapmanager 配置的 `Maps.Available`。四项难度均留空。重复名称（不区分大小写）或重复工坊 ID 会提示已有记录。添加后立即可用，不触发换图。
+
+`!wmap 3636272568` 直接向服务器发送 `host_workshop_map 3636272568`。无论 ID 是否已收录，都不写配置、不弹出 HUD、不调用插件的下载队列。命令接管已有换图和 RTV。提示已提交仅表示命令已发出，实际下载和加载由 CS2 处理。
+
+两条新命令和 `!map` 一样要求 `sws2.admin.map`。两条新命令只校验输入格式，不联网核验条目是否存在。请核对地图 ID 后再执行。
 
 点击时插件复查权限和目标，确认后清空 `!yd` 预定、RTV 票数和选图面板，直接开始换图或下载。暂停期间也能执行，普通换图仍保持暂停。已安装的地图立即切换，缺失的工坊地图下载完成后切换。同一张图复用下载，其他地图的下载完成通知不会触发旧换图。连续执行时以最后一个有效目标为准。
 
-首次安装强制换图功能时请同步更新 menus、mapmanager 和 rockthevote 并重启服务器。已安装上一版强制换图时，只需更新 admin 和 menus。
+首次安装请同步更新 menus、mapmanager、admin 和 rockthevote 并重启服务器。已安装上一版时，同步更新 admin、mapmanager 和 rockthevote 及随附的共享合约，无需重新发布 HUD 资源。
 
 | 管理员操作 | 快捷命令 | 对玩家 RTV 的影响 |
 | --- | --- | --- |
 | 取消本次 | `!cancelmap` | 清空同意票、取消活跃选图面板，取消倒计时/下载后的自动换图；之后可重新投票 |
-| 暂停换图 | `!pausemaps` | 取消当前流程并暂停普通换图，仍允许 `!map` |
+| 暂停换图 | `!pausemaps` | 取消当前流程并暂停普通换图，仍允许 `!map` 和 `!wmap` |
 | 恢复换图 | `!resumemaps` | 接受新请求，不恢复旧票/旧任务；玩家预定保留 |
 
 三项控制需要 `sws2.admin.map.control`，选图换图需要 `sws2.admin.map`；Owner 的 `sws2.admin.*` 包含两者。旧的自定义 Moderator 分组需要按需补权限。地图状态页显示来源、目标、倒计时或下载阶段，可刷新查看。
@@ -189,7 +195,9 @@ SwiftlyS2 管理工具：管理员分组与权限、玩家操作、封禁和解�
 | `!unban <SteamID> [原因]` | `sw_unban` | `unban` | 解除封禁，保留历史 |
 | `!listbans [SteamID或姓名]` | `sw_listbans` | `bans.view` | 显示最多 10 条近期记录 |
 | `!bans [姓名/SteamID] [筛选参数]` | `sw_bans` | `bans.view` | 查询历史并打开封禁管理 |
-| `!map <名称、片段或工坊 ID>` | `sw_map <完整地图名>` | `map` | 游戏内按住 E 点击确认，控制台使用目录全名 |
+| `!map <名称、片段或 ID>` | `sw_map <完整地图名>` | `map` | 只选已收录地图，控制台使用目录全名 |
+| `!addmap <地图名> <工坊 ID>` | `sw_addmap <地图名> <工坊 ID>` | `map` | 永久加入目录，保留现有配置 |
+| `!wmap <工坊 ID>` | `sw_wmap <工坊 ID>` | `map` | 立即向服务器提交工坊换图请求 |
 | `!cancelmap` | `sw_cancelmap` | `map.control` | 取消本次投票及托管换图 |
 | `!pausemaps` | `sw_pausemaps` | `map.control` | 暂停托管换图 |
 | `!resumemaps` | `sw_resumemaps` | `map.control` | 恢复接受新换图 |

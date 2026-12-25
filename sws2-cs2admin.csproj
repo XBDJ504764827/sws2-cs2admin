@@ -55,8 +55,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="$([System.IO.Path]::GetDirectoryName('$(Sws2Cs2MapManagerContractsProject)'))/../shared/MapSearchPicker.cs"
-             Link="Shared/MapSearchPicker.cs" />
+    <Compile Include="$([System.IO.Path]::GetDirectoryName('$(Sws2Cs2MapManagerContractsProject)'))/../shared/*.cs"
+             Link="Shared/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <Target Name="PrepareContracts">
